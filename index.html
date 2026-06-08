@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="fr" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toile Hexagonale Interactive</title>
+    <!-- Tailwind CSS pour un design moderne et rapide -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #050505;
+            overflow: hidden;
+        }
+
+        /* Effet de verre dépoli pour le panneau de contrôle */
+        .glassmorphism {
+            background: rgba(10, 10, 10, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Masquer la barre de défilement */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="h-full text-white flex flex-col justify-between select-none">
+
+    <!-- Canevas Interactif principal -->
+    <canvas id="webCanvas" class="absolute inset-0 w-full h-full block z-0"></canvas>
+
+    <!-- En-tête minimaliste -->
+    <header class="relative z-10 p-6 pointer-events-none flex justify-between items-start w-full">
+        <div>
+            <h1 class="text-2xl font-bold tracking-wider text-white/90 uppercase text-xs sm:text-base">HEXA-SHOCKWAVE</h1>
+            <p class="text-xs text-white/40 mt-1">Toile géométrique vibratoire en temps réel</p>
+        </div>
+        <div class="text-right hidden sm:block">
+            <span class="text-xs text-white/30 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full font-mono">
+                FPS: <span id="fpsCounter">60</span>
+            </span>
+        </div>
+    </header>
+
+    <!-- Overlay d'instructions au centre de l'écran (disparaît après interaction) -->
+    <div id="instructionOverlay" class="absolute inset-0 flex flex-col justify-center items-center pointer-events-none z-10 transition-opacity duration-1000 ease-out">
+        <div class="text-center px-4">
+            <div class="w-16 h-16 rounded-full border border-white/20 flex items-center justify-center mx-auto mb-4 animate-bounce bg-white/5">
+                <!-- Icône souris simplifiée en SVG -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+                </svg>
+            </div>
+            <p class="text-lg font-medium text-white/80">Cliquez ou touchez n'importe où</p>
+            <p class="text-sm text-white/40 mt-2 max-w-xs mx-auto">Chaque interaction propage une onde de choc physique à travers les mailles de la toile.</p>
+        </div>
+    </div>
+
+    <!-- Panneau de contrôle personnalisable (flottant) -->
+    <div class="relative z-10 p-6 self-start md:self-end m-6 rounded-2xl glassmorphism max-w-sm w-[calc(100%-3rem)] transition-all duration-300 shadow-2xl">
+        <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+                <h3 class="font-semibold text-sm tracking-wide uppercase">Paramètres physiques</h3>
+            </div>
+            <button id="toggleControlsBtn" class="text-white/50 hover:text-white text-xs py-1 px-2 rounded hover:bg-white/5 transition-colors">
+                Masquer
+            </button>
+        </div>
+
+        <!-- Section des paramètres pliables -->
+        <div id="controlsBody" class="space-y-4 transition-all duration-300">
+            <!-- Tension des fils -->
+            <div>
+                <div class="flex justify-between text-xs text-white/60 mb-1.5">
+                    <label for="springTension">Tension (Élasticité)</label>
+                    <span id="springTensionVal">0.03</span>
+                </div>
+                <input type="range" id="springTension" min="0.005" max="0.1" step="0.005" value="0.03" class="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white">
+            </div>
+
+            <!-- Amortissement -->
+            <div>
+                <div class="flex justify-between text-xs text-white/60 mb-1.5">
+                    <label for="springDamping">Amortissement (Maintien)</label>
+                    <span id="springDampingVal">0.92</span>
+                </div>
+                <input type="range" id="springDamping" min="0.85" max="0.99" step="0.01" value="0.92" class="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white">
+            </div>
+
+            <!-- Force de l'onde -->
+            <div>
+                <div class="flex justify-between text-xs text-white/60 mb-1.5">
+                    <label for="wavePower">Force de l'onde</label>
+                    <span id="wavePowerVal">15</span>
+                </div>
+                <input type="range" id="wavePower" min="5" max="45" step="1" value="15" class="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white">
+            </div>
+
+            <!-- Mode de Couleur -->
+            <div>
+                <span class="block text-xs text-white/60 mb-1.5">Style visuel</span>
+                <div class="grid grid-cols-4 gap-2">
+                    <button class="theme-btn py-2 text-xs font-medium rounded-lg border border-white/20 bg-white/10 text-white transition-all hover:bg-white/10" data-theme="monochrome">Blanc</button>
+                    <button class="theme-btn py-2 text-xs font-medium rounded-lg border border-white/5 bg-transparent text-white/60 transition-all hover:bg-white/5" data-theme="neon">Néon</button>
+                    <button class="theme-btn py-2 text-xs font-medium rounded-lg border border-white/5 bg-transparent text-white/60 transition-all hover:bg-white/5" data-theme="sunset">Sunset</button>
+                    <button class="theme-btn py-2 text-xs font-medium rounded-lg border border-white/5 bg-transparent text-white/60 transition-all hover:bg-white/5" data-theme="emerald">Matrice</button>
+                </div>
+            </div>
+
+            <!-- Interactions supplémentaires -->
+            <div class="flex items-center justify-between border-t border-white/5 pt-3 mt-2">
+                <button id="resetBtn" class="flex-1 mr-2 py-2 text-xs bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors text-white/80">
+                    Réinitialiser la toile
+                </button>
+                <button id="audioReactBtn" class="flex-1 py-2 text-xs bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors text-white/50 flex items-center justify-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.66-3.66a1 1 0 011.137-.264zM11 4a1 1 0 10-2 0v12a1 1 0 102 0V4zm3.172 2.172a1 1 0 011.414 0 8 8 0 010 11.314 1 1 0 11-1.414-1.414 6 6 0 000-8.486 1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                    Mode Sonore
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script JavaScript pour le rendu et la physique -->
+    <script>
+        const canvas = document.getElementById('webCanvas');
+        const ctx = canvas.getContext('2d');
+        const instructionOverlay = document.getElementById('instructionOverlay');
+        const fpsCounter = document.getElementById('fpsCounter');
+
+        // Variables de configuration interactives
+        const config = {
+            springTension: 0.03,
+            springDamping: 0.92,
+            wavePower: 15,
+            waveSpeed: 10,       // Vitesse d'expansion de l'onde
+            waveDecay: 0.98,      // Atténuation de l'onde par image
+            waveWidth: 90,       // Épaisseur de la zone d'impact de l'onde
+            hexSize: 45,         // Taille d'un côté d'un hexagone
+            activeTheme: 'monochrome',
+            audioReactive: false
+        };
+
+        // Liste des thèmes de couleurs
+        const themes = {
+            monochrome: {
+                lineColor: (alpha, energy) => `rgba(255, 255, 255, ${alpha + energy * 0.4})`,
+                nodeColor: (energy) => `rgba(255, 255, 255, ${0.3 + energy * 0.7})`,
+                glowColor: 'rgba(255, 255, 255, 0.4)'
+            },
+            neon: {
+                lineColor: (alpha, energy) => `rgba(0, 243, 255, ${alpha + energy * 0.5})`,
+                nodeColor: (energy) => `rgba(235, 0, 255, ${0.4 + energy * 0.6})`,
+                glowColor: 'rgba(0, 243, 255, 0.5)'
+            },
+            sunset: {
+                lineColor: (alpha, energy) => `rgba(255, 87, 34, ${alpha + energy * 0.5})`,
+                nodeColor: (energy) => `rgba(255, 193, 7, ${0.4 + energy * 0.6})`,
+                glowColor: 'rgba(255, 87, 34, 0.5)'
+            },
+            emerald: {
+                lineColor: (alpha, energy) => `rgba(16, 185, 129, ${alpha + energy * 0.5})`,
+                nodeColor: (energy) => `rgba(52, 211, 153, ${0.4 + energy * 0.6})`,
+                glowColor: 'rgba(16, 185, 129, 0.5)'
+            }
+        };
+
+        // State variables
+        let nodes = [];
+        let connections = [];
+        let shockwaves = [];
+        let mouse = { x: null, y: null, isDown: false, lastX: null, lastY: null };
+        let lastTime = 0;
+        let frameCount = 0;
+        let fps = 60;
+        let interacted = false;
+
+        // Variables pour la réactivité audio
+        let audioContext, analyser, dataArray;
+
+        // Classe représentant un Noeud de la Toile
+        class Node {
+            constructor(x, y) {
+                this.homeX = x;
+                this.homeY = y;
+                this.x = x;
+                this.y = y;
+                this.vx = 0;
+                this.vy = 0;
+                this.energy = 0; // Niveau d'excitation du noeud (pour la brillance)
+            }
+
+            update() {
+                // Force de rappel du ressort vers la position initiale (home)
+                const ax = (this.homeX - this.x) * config.springTension;
+                const ay = (this.homeY - this.y) * config.springTension;
+
+                // Application de l'accélération
+                this.vx += ax;
+                this.vy += ay;
+
+                // Friction / Amortissement physique
+                this.vx *= config.springDamping;
+                this.vy *= config.springDamping;
+
+                // Mise à jour de la position
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // L'énergie correspond à la vitesse actuelle du noeud (effet visuel de vibration)
+                const speed = Math.hypot(this.vx, this.vy);
+                this.energy = Math.min(1, speed * 0.15);
+            }
+        }
+
+        // Classe représentant une Onde de choc
+        class Shockwave {
+            constructor(x, y, maxRadius, power) {
+                this.x = x;
+                this.y = y;
+                this.radius = 0;
+                this.maxRadius = maxRadius;
+                this.power = power;
+                this.life = 1.0;
+                this.decay = config.waveDecay;
+            }
+
+            update() {
+                this.radius += config.waveSpeed;
+                this.life *= this.decay;
+                return this.life > 0.02 && this.radius < this.maxRadius;
+            }
+        }
+
+        // Initialisation de la Toile Hexagonale
+        function initGrid() {
+            nodes = [];
+            connections = [];
+
+            const width = canvas.width;
+            const height = canvas.height;
+
+            // Dimensions de l'hexagone
+            const hexRadius = config.hexSize;
+            const hSpacing = hexRadius * 1.5;
+            const vSpacing = hexRadius * Math.sqrt(3);
+
+            // Nombre de lignes et de colonnes nécessaires pour couvrir l'écran (avec marge de sécurité)
+            const cols = Math.ceil(width / hSpacing) + 2;
+            const rows = Math.ceil(height / vSpacing) + 2;
+
+            // Génération de la grille de noeuds hexagonale
+            for (let r = -1; r < rows; r++) {
+                for (let c = -1; c < cols; c++) {
+                    let x = c * hSpacing;
+                    // Décalage vertical alterné pour créer le motif nid d'abeille
+                    let y = r * vSpacing + ((c % 2 === 0) ? 0 : vSpacing / 2);
+                    
+                    // Ajout d'un très léger bruit organique à la position initiale
+                    const noise = 2;
+                    x += (Math.random() - 0.5) * noise;
+                    y += (Math.random() - 0.5) * noise;
+
+                    nodes.push(new Node(x, y));
+                }
+            }
+
+            // Calcul des connexions d'après les distances d'un maillage hexagonal parfait
+            const threshold = hexRadius * 1.05; // Marge de tolérance de distance
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const dx = nodes[i].homeX - nodes[j].homeX;
+                    const dy = nodes[i].homeY - nodes[j].homeY;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < threshold) {
+                        connections.push([nodes[i], nodes[j]]);
+                    }
+                }
+            }
+        }
+
+        // Gestion du redimensionnement d'écran
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initGrid();
+        }
+
+        // Lancement d'une onde de choc physique
+        function createShockwave(x, y, customPower = null) {
+            if (!interacted) {
+                interacted = true;
+                instructionOverlay.style.opacity = '0';
+                setTimeout(() => instructionOverlay.classList.add('hidden'), 1000);
+            }
+
+            const maxRadius = Math.max(canvas.width, canvas.height) * 0.9;
+            const power = customPower || config.wavePower;
+            shockwaves.push(new Shockwave(x, y, maxRadius, power));
+        }
+
+        // Traitement de la physique et interactions
+        function updatePhysics() {
+            // 1. Mise à jour des ondes de choc actives
+            shockwaves = shockwaves.filter(wave => {
+                const isActive = wave.update();
+                if (isActive) {
+                    // Si l'onde est active, elle applique sa force sur chaque noeud de la toile
+                    nodes.forEach(node => {
+                        const dx = node.x - wave.x;
+                        const dy = node.y - wave.y;
+                        const dist = Math.hypot(dx, dy);
+
+                        // Analyse de la distance par rapport au front de l'onde
+                        const distDiff = Math.abs(dist - wave.radius);
+                        if (distDiff < config.waveWidth) {
+                            // Calcul du ratio d'influence (courbe en cloche)
+                            const intensity = (1 - distDiff / config.waveWidth) * wave.life;
+                            
+                            // Détermination de l'angle d'impact de l'onde
+                            const angle = Math.atan2(dy, dx);
+                            
+                            // Impulse vers l'extérieur
+                            const pushForce = intensity * wave.power;
+                            node.vx += Math.cos(angle) * pushForce * 0.35;
+                            node.vy += Math.sin(angle) * pushForce * 0.35;
+                        }
+                    });
+                }
+                return isActive;
+            });
+
+            // 2. Interaction continue du pointeur (Répulsion locale ultra-souple au survol)
+            if (mouse.x !== null && mouse.y !== null) {
+                nodes.forEach(node => {
+                    const dx = node.x - mouse.x;
+                    const dy = node.y - mouse.y;
+                    const dist = Math.hypot(dx, dy);
+                    const range = 120; // Rayon d'action du curseur
+
+                    if (dist < range) {
+                        const force = (1 - dist / range) * 2.5;
+                        const angle = Math.atan2(dy, dx);
+                        node.vx += Math.cos(angle) * force;
+                        node.vy += Math.sin(angle) * force;
+                    }
+                });
+            }
+
+            // 3. Mise à jour de la réactivité sonore si activée
+            if (config.audioReactive && analyser) {
+                analyser.getByteFrequencyData(dataArray);
+                // On calcule une énergie moyenne du signal audio
+                let sum = 0;
+                for (let i = 0; i < dataArray.length; i++) {
+                    sum += dataArray[i];
+                }
+                const average = sum / dataArray.length;
+                
+                // Si l'énergie sonore dépasse un seuil, on applique une vibration douce globale
+                if (average > 15) {
+                    const audioForce = (average - 15) * 0.05;
+                    nodes.forEach(node => {
+                        // Secousse aléatoire
+                        node.vx += (Math.random() - 0.5) * audioForce;
+                        node.vy += (Math.random() - 0.5) * audioForce;
+                    });
+                }
+            }
+
+            // 4. Intégration de la physique sur tous les noeuds
+            nodes.forEach(node => node.update());
+        }
+
+        // Rendu graphique sur le Canvas
+        function draw() {
+            // Nettoyage avec un fondu léger pour un effet de rémanence subtil
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const activeTheme = themes[config.activeTheme];
+
+            // 1. Dessin des lignes (maillage) de la toile
+            ctx.lineWidth = 1;
+            connections.forEach(([n1, n2]) => {
+                // L'opacité globale dépend de l'excitation (vitesse combinée) des deux extrémités
+                const combinedEnergy = (n1.energy + n2.energy) / 2;
+                const baseOpacity = 0.08; // Lignes de fond très discrètes
+                
+                ctx.beginPath();
+                ctx.moveTo(n1.x, n1.y);
+                ctx.lineTo(n2.x, n2.y);
+                ctx.strokeStyle = activeTheme.lineColor(baseOpacity, combinedEnergy);
+                ctx.stroke();
+            });
+
+            // 2. Dessin des noeuds (sommets) de la toile
+            nodes.forEach(node => {
+                // Taille augmentée si le noeud est excité par une onde
+                const radius = 1.5 + node.energy * 2.5;
+
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = activeTheme.nodeColor(node.energy);
+
+                // Effet de halo lumineux sur les noeuds les plus actifs
+                if (node.energy > 0.45) {
+                    ctx.shadowBlur = node.energy * 12;
+                    ctx.shadowColor = activeTheme.glowColor;
+                } else {
+                    ctx.shadowBlur = 0;
+                }
+
+                ctx.fill();
+            });
+            ctx.shadowBlur = 0; // Reset ombre
+
+            // 3. Dessin cosmétique subtil du front de l'onde
+            shockwaves.forEach(wave => {
+                ctx.beginPath();
+                ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = activeTheme.lineColor(0, wave.life * 0.07);
+                ctx.lineWidth = 4;
+                ctx.stroke();
+            });
+        }
+
+        // Boucle principale d'animation
+        function loop(timestamp) {
+            // Calcul FPS
+            frameCount++;
+            if (timestamp - lastTime >= 1000) {
+                fps = frameCount;
+                fpsCounter.textContent = fps;
+                frameCount = 0;
+                lastTime = timestamp;
+            }
+
+            updatePhysics();
+            draw();
+
+            requestAnimationFrame(loop);
+        }
+
+        // --- GESTION DES EVENEMENTS & INTERACTIVITE ---
+
+        // Événements de souris
+        window.addEventListener('mousedown', (e) => {
+            // Ignorer les clics sur les contrôles d'interface utilisateur
+            if (e.target.closest('.glassmorphism') || e.target.closest('header')) return;
+            
+            mouse.isDown = true;
+            createShockwave(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+
+            // En mode glissement (drag), on génère des vibrations secondaires
+            if (mouse.isDown && mouse.lastX !== null && mouse.lastY !== null) {
+                const dist = Math.hypot(e.clientX - mouse.lastX, e.clientY - mouse.lastY);
+                if (dist > 30) { // Limite le taux de création des micro-ondes
+                    createShockwave(e.clientX, e.clientY, config.wavePower * 0.35);
+                    mouse.lastX = e.clientX;
+                    mouse.lastY = e.clientY;
+                }
+            } else if (mouse.isDown) {
+                mouse.lastX = e.clientX;
+                mouse.lastY = e.clientY;
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            mouse.isDown = false;
+            mouse.lastX = null;
+            mouse.lastY = null;
+        });
+
+        window.addEventListener('mouseleave', () => {
+            mouse.x = null;
+            mouse.y = null;
+            mouse.isDown = false;
+        });
+
+        // Événements tactiles (adaptabilité mobile)
+        window.addEventListener('touchstart', (e) => {
+            if (e.target.closest('.glassmorphism') || e.target.closest('header')) return;
+            
+            const touch = e.touches[0];
+            mouse.x = touch.clientX;
+            mouse.y = touch.clientY;
+            mouse.isDown = true;
+            createShockwave(touch.clientX, touch.clientY);
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            if (e.target.closest('.glassmorphism')) return;
+            
+            const touch = e.touches[0];
+            mouse.x = touch.clientX;
+            mouse.y = touch.clientY;
+
+            if (mouse.isDown && mouse.lastX !== null && mouse.lastY !== null) {
+                const dist = Math.hypot(touch.clientX - mouse.lastX, touch.clientY - mouse.lastY);
+                if (dist > 25) {
+                    createShockwave(touch.clientX, touch.clientY, config.wavePower * 0.3);
+                    mouse.lastX = touch.clientX;
+                    mouse.lastY = touch.clientY;
+                }
+            } else if (mouse.isDown) {
+                mouse.lastX = touch.clientX;
+                mouse.lastY = touch.clientY;
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            mouse.x = null;
+            mouse.y = null;
+            mouse.isDown = false;
+            mouse.lastX = null;
+            mouse.lastY = null;
+        });
+
+        // Redimensionnement automatique de l'écran
+        window.addEventListener('resize', resize);
+
+        // --- LOGIQUE DU PANNEAU DE CONTROLE ---
+
+        // Inputs & Paramètres curseurs
+        const springTensionInput = document.getElementById('springTension');
+        const springTensionVal = document.getElementById('springTensionVal');
+        springTensionInput.addEventListener('input', (e) => {
+            config.springTension = parseFloat(e.target.value);
+            springTensionVal.textContent = e.target.value;
+        });
+
+        const springDampingInput = document.getElementById('springDamping');
+        const springDampingVal = document.getElementById('springDampingVal');
+        springDampingInput.addEventListener('input', (e) => {
+            config.springDamping = parseFloat(e.target.value);
+            springDampingVal.textContent = e.target.value;
+        });
+
+        const wavePowerInput = document.getElementById('wavePower');
+        const wavePowerVal = document.getElementById('wavePowerVal');
+        wavePowerInput.addEventListener('input', (e) => {
+            config.wavePower = parseInt(e.target.value);
+            wavePowerVal.textContent = e.target.value;
+        });
+
+        // Sélection des thèmes visuels
+        const themeBtns = document.querySelectorAll('.theme-btn');
+        themeBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                themeBtns.forEach(b => b.classList.replace('bg-white/10', 'bg-transparent'));
+                themeBtns.forEach(b => b.classList.replace('text-white', 'text-white/60'));
+                themeBtns.forEach(b => b.classList.replace('border-white/20', 'border-white/5'));
+
+                btn.classList.replace('bg-transparent', 'bg-white/10');
+                btn.classList.replace('text-white/60', 'text-white');
+                btn.classList.replace('border-white/5', 'border-white/20');
+
+                config.activeTheme = btn.getAttribute('data-theme');
+            });
+        });
+
+        // Bouton de réinitialisation
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            initGrid();
+            shockwaves = [];
+        });
+
+        // Replier le panneau de contrôle
+        const toggleControlsBtn = document.getElementById('toggleControlsBtn');
+        const controlsBody = document.getElementById('controlsBody');
+        let controlsVisible = true;
+        toggleControlsBtn.addEventListener('click', () => {
+            controlsVisible = !controlsVisible;
+            if (controlsVisible) {
+                controlsBody.classList.remove('hidden');
+                toggleControlsBtn.textContent = 'Masquer';
+            } else {
+                controlsBody.classList.add('hidden');
+                toggleControlsBtn.textContent = 'Afficher';
+            }
+        });
+
+        // Mode d'écoute audio du microphone (Réactivité sonore)
+        const audioReactBtn = document.getElementById('audioReactBtn');
+        audioReactBtn.addEventListener('click', async () => {
+            if (!config.audioReactive) {
+                try {
+                    // Demande d'accès au micro de l'utilisateur
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const source = audioContext.createMediaStreamSource(stream);
+                    analyser = audioContext.createAnalyser();
+                    analyser.fftSize = 64; // Analyseur très réactif et léger
+                    
+                    const bufferLength = analyser.frequencyBinCount;
+                    dataArray = new Uint8Array(bufferLength);
+                    
+                    source.connect(analyser);
+                    
+                    config.audioReactive = true;
+                    audioReactBtn.classList.replace('text-white/50', 'text-emerald-400');
+                    audioReactBtn.classList.add('border-emerald-500/30');
+                } catch (err) {
+                    console.warn("Accès micro refusé ou indisponible :", err);
+                    audioReactBtn.textContent = "Indisponible";
+                    setTimeout(() => {
+                        audioReactBtn.textContent = "Mode Sonore";
+                    }, 2000);
+                }
+            } else {
+                config.audioReactive = false;
+                audioReactBtn.classList.replace('text-emerald-400', 'text-white/50');
+                audioReactBtn.classList.remove('border-emerald-500/30');
+            }
+        });
+
+        // Démarrage initial
+        resize();
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
